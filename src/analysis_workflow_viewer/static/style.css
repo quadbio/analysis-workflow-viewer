@@ -299,7 +299,7 @@ a {
     cursor: move;
     user-select: none;
     margin: 0 0 2px;
-    color: var(--target);
+    color: var(--muted);
     font-size: 12px;
     font-weight: 600;
 }

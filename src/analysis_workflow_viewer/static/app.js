@@ -584,6 +584,8 @@ async function showTask(found, task) {
     const head = [
         el("p", { className: "kicker", textContent: "Task card" }),
         el("h2", { textContent: baseName(task) }),
+        task === found.target.task &&
+            el("p", {}, swatch("target", "made the artifact you traced")),
         el(
             "dl",
             {},
@@ -840,11 +842,12 @@ async function showTrace(path, key) {
                 },
             },
             {
+                // What the open card shows: a halo around it, which leaves its own colours as they are.
                 selector: ":selected",
                 style: {
-                    "border-color": colour("--accent"),
-                    "line-color": colour("--accent"),
-                    "target-arrow-color": colour("--accent"),
+                    "overlay-color": colour("--ink"),
+                    "overlay-opacity": 0.12,
+                    "overlay-padding": 7,
                 },
             },
         ],
