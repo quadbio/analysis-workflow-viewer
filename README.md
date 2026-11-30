@@ -18,10 +18,11 @@ It is optional: analysis-workflow runs without it, and it adds nothing to an ana
 ```bash
 uv tool install git+https://github.com/quadbio/analysis-workflow-viewer.git
 cd <analysis repo>
-analysis-workflow-viewer        # serves http://127.0.0.1:8765/; --port to change it
+analysis-workflow-viewer        # serves http://127.0.0.1:8765/ and opens it; --port, --no-open
 ```
 
-On a remote machine, forward the port (in VS Code: Ports) and open the address on yours. Every click reads the
+In a VS Code remote terminal, tmux in it included, the page opens on your own machine: VS Code's `$BROWSER`
+helper forwards the port, as it does for `cirro launch`. Elsewhere, forward the port and open the address. Every click reads the
 repo afresh, so the view follows the analysis as it moves on, and nothing is written. Files are listed from the
 main checkout, where shared data and task outputs are, together with the checkout it is started in.
 
