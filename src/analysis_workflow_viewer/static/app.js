@@ -518,32 +518,74 @@ async function describeInto(body, a) {
     }
 }
 
-// Artifacts: each its short name and how many keys; on a click, its path and what it is.
-function artifacts(list) {
+// One artifact: its short name and how many keys; on a click, its path and what it is.
+function artifact(a) {
+    const name = a.keys
+        ? `${baseName(a.path)} · ${plural(a.keys.length, "key")}`
+        : baseName(a.path);
+    const path = el(
+        "dl",
+        {},
+        el("dt", { textContent: "Path" }),
+        el("dd", {}, el("code", { textContent: a.path })),
+    );
     return el(
-        "ul",
-        { className: "artifacts" },
-        list.map((a) => {
-            const name = a.keys
-                ? `${baseName(a.path)} · ${plural(a.keys.length, "key")}`
-                : baseName(a.path);
-            const path = el(
-                "dl",
-                {},
-                el("dt", { textContent: "Path" }),
-                el("dd", {}, el("code", { textContent: a.path })),
-            );
-            return el(
-                "li",
-                {},
-                fold(name, path, (body) => describeInto(body, a)),
-            );
-        }),
+        "li",
+        {},
+        fold(name, path, (body) => describeInto(body, a)),
     );
 }
 
+// Artifacts as the folders they are in, below the folder they all share: each folder folded under its name and
+// how many artifacts it holds; a chain of folders with nothing else in them is one line. ``keep`` shared folders
+// stay as the top of the tree, to say where the artifacts are, unless the group they are in (``label``) already
+// ends with that folder's name.
+function artifacts(list, keep = 1, label = "") {
+    const dirs = list.map((a) => a.path.split("/").slice(0, -1));
+    let shared = 0;
+    while (
+        dirs.every((d) => d.length > shared && d[shared] === dirs[0][shared])
+    )
+        shared += 1;
+    if (shared && label.split(" · ").pop() === dirs[0][shared - 1]) keep = 0;
+    shared = Math.max(0, shared - keep);
+    const root = { dirs: new Map(), items: [] };
+    for (const [i, a] of list.entries()) {
+        let node = root;
+        for (const part of dirs[i].slice(shared)) {
+            if (!node.dirs.has(part))
+                node.dirs.set(part, { dirs: new Map(), items: [] });
+            node = node.dirs.get(part);
+        }
+        node.items.push(a);
+    }
+    const count = (node) =>
+        node.items.length +
+        [...node.dirs.values()].reduce((n, d) => n + count(d), 0);
+    const render = (node) =>
+        el(
+            "ul",
+            { className: "artifacts" },
+            [...node.dirs].map(([name, dir]) => {
+                let label = name;
+                while (dir.items.length === 0 && dir.dirs.size === 1) {
+                    const [[next, sub]] = dir.dirs;
+                    label = `${label}/${next}`;
+                    dir = sub;
+                }
+                return el(
+                    "li",
+                    {},
+                    fold(`${label}/ · ${count(dir)}`, render(dir)),
+                );
+            }),
+            node.items.map(artifact),
+        );
+    return render(root);
+}
+
 // Artifacts in groups: each group folded under its name and count.
-function byGroup(list, groupOf) {
+function byGroup(list, groupOf, keep = 1) {
     const groups = new Map();
     for (const a of list) {
         const group = groupOf(a) || "other";
@@ -551,7 +593,7 @@ function byGroup(list, groupOf) {
         groups.get(group).push(a);
     }
     return [...groups].map(([group, items]) =>
-        fold(`${group} · ${items.length}`, artifacts(items)),
+        fold(`${group} · ${items.length}`, artifacts(items, keep, group)),
     );
 }
 
@@ -658,7 +700,7 @@ async function showTask(found, task) {
                 "div",
                 {},
                 outputs.length
-                    ? byGroup(outputs, (a) => a.group)
+                    ? byGroup(outputs, (a) => a.group, 0)
                     : el("p", {
                           className: "muted",
                           textContent: "None found.",
