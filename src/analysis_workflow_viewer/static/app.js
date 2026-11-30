@@ -276,7 +276,7 @@ async function openStore(list, path, traceable) {
     const keys = await api("/api/keys", { path });
     if (traceable) {
         list.append(
-            row("(the whole store, as a file)", {
+            row("trace this store as a whole", {
                 traceable: true,
                 onTrace: () => trace(path),
             }),
@@ -286,7 +286,8 @@ async function openStore(list, path, traceable) {
         list.append(
             el("li", {
                 className: "muted",
-                textContent: "no keys: not an AnnData or SpatialData store",
+                textContent:
+                    "No keys found: not an AnnData or SpatialData object.",
             }),
         );
         return;
@@ -337,12 +338,18 @@ function artifact(a) {
         {},
         fold(
             name,
-            el("code", { textContent: a.path }),
-            a.keys &&
-                el("div", {
-                    className: "keys",
-                    textContent: a.keys.join(", "),
-                }),
+            el(
+                "dl",
+                {},
+                el("dt", { textContent: "Path" }),
+                el("dd", {}, el("code", { textContent: a.path })),
+                a.keys && el("dt", { textContent: "Keys" }),
+                a.keys &&
+                    el("dd", {
+                        className: "keys",
+                        textContent: a.keys.join(", "),
+                    }),
+            ),
         ),
     );
 }
@@ -351,7 +358,33 @@ function artifacts(list) {
     return el("ul", { className: "artifacts" }, list.map(artifact));
 }
 
-const STATUS = { source: "source data", "no record": "no record of a task" };
+// Why no task on the path made an artifact: a short name, a section heading, and a sentence.
+const ELSEWHERE = "task not in this checkout";
+function why(status) {
+    if (status === "source")
+        return {
+            short: "source data",
+            heading: "Read from raw data, resources or files outside the repo",
+            sentence:
+                "This is source data (raw data, a resource or a file outside the repo): no task made it.",
+        };
+    if (status === "no record")
+        return {
+            short: "no record",
+            heading: "Read, but no task is recorded as having made it",
+            sentence:
+                "No task is recorded as having made this, so there is nothing to trace.",
+        };
+    const where = status.startsWith(ELSEWHERE)
+        ? status.slice(ELSEWHERE.length + 2)
+        : status;
+    return {
+        short: "made outside this checkout",
+        heading:
+            "Read from a task that is not in this checkout (on another branch, or removed)",
+        sentence: `It was made by a task that is not in this checkout: ${where}.`,
+    };
+}
 
 async function showTask(found, task) {
     const node = found.tasks[task];
@@ -364,25 +397,25 @@ async function showTask(found, task) {
     const role =
         task === found.target.task
             ? `The task that made ${traced}`
-            : `Upstream task · its work went into ${consumers.join(", ")}`;
+            : `An earlier task · its output was used by ${consumers.join(", ")}`;
     const head = [
         el("p", { className: "kicker", textContent: role }),
         el("h2", { textContent: baseName(task) }),
         el(
             "dl",
             {},
-            el("dt", { textContent: "Date" }),
+            el("dt", { textContent: "Started" }),
             el("dd", { textContent: node.date || "—" }),
             el("dt", { textContent: "Author" }),
             el("dd", { textContent: node.author || "—" }),
-            el("dt", { textContent: "Path" }),
+            el("dt", { textContent: "Folder" }),
             el("dd", {}, el("code", { textContent: task })),
         ),
         found.undeclared.includes(task) &&
             el("p", {
                 className: "status",
                 textContent:
-                    "Its inputs are not declared, so the trace stops here.",
+                    "It has no inputs.yaml, so what it used is unknown and the trace stops here.",
             }),
     ];
     openCard(head);
@@ -394,25 +427,33 @@ async function showTask(found, task) {
     }
     const consumed = new Map();
     for (const a of node.consumed) {
-        const label = STATUS[a.status] || a.status;
+        const label = why(a.status).heading;
         if (!consumed.has(label)) consumed.set(label, []);
         consumed.get(label).push(a);
     }
     openCard(
         head,
         summary && fold("What it set out to do", el("p", {}, inline(summary))),
-        fold(`Made on this path · ${node.made.length}`, artifacts(node.made)),
+        task === found.target.task
+            ? fold(
+                  "What it made: the artifact you traced",
+                  artifacts(node.made),
+              )
+            : fold(
+                  `What it made that later tasks used · ${node.made.length}`,
+                  artifacts(node.made),
+              ),
         [...consumed].map(([label, list]) =>
-            fold(`Took ${label} · ${list.length}`, artifacts(list)),
+            fold(`${label} · ${list.length}`, artifacts(list)),
         ),
         fold(
-            "More",
-            el(
-                "dl",
-                {},
-                el("dt", { textContent: "Id" }),
-                el("dd", { textContent: node.id || "—" }),
-            ),
+            "Task id",
+            el("p", {}, el("code", { textContent: node.id || "—" })),
+            el("p", {
+                className: "muted",
+                textContent:
+                    "Shared stores record what this task wrote under this id.",
+            }),
         ),
     );
 }
@@ -449,6 +490,7 @@ function colour(name) {
 
 function showMessage(text) {
     if (cy) cy.elements().remove();
+    $("#legend").hidden = true;
     $("#message").textContent = text;
     $("#message").hidden = false;
 }
@@ -468,13 +510,14 @@ async function showTrace(path, key) {
     }
     const maker = found.target.task;
     if (!maker) {
-        setTitle(name, found.target.status);
-        showMessage(
-            `No task made this (${found.target.status}), so there is nothing to trace.`,
-        );
+        setTitle(name, why(found.target.status).short);
+        showMessage(why(found.target.status).sentence);
         return;
     }
-    setTitle(name, plural(Object.keys(found.tasks).length, "task"));
+    setTitle(
+        name,
+        `${plural(Object.keys(found.tasks).length, "task")} led to it`,
+    );
     const elements = [
         ...Object.entries(found.tasks).map(([task, node]) => ({
             data: { id: task, label: `${baseName(task)}\n${node.date || ""}` },
@@ -552,6 +595,7 @@ async function showTrace(path, key) {
             },
         ],
     });
+    $("#legend").hidden = false;
     cy.on("tap", "node", (event) => showTask(found, event.target.id()));
     cy.on("tap", "edge", (event) => showEdge(event.target.data()));
     cy.on("tap", (event) => {

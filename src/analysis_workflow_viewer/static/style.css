@@ -226,7 +226,8 @@ li > .row {
     text-decoration: underline;
 }
 .row.store .label::after {
-    content: " ⌗";
+    content: " · store";
+    font-size: 11px;
     color: var(--muted);
 }
 
@@ -296,4 +297,32 @@ details > summary:hover {
 }
 .folded {
     padding: 4px 0 2px 14px;
+}
+
+/* The graph's legend, bottom left */
+#legend {
+    position: absolute;
+    left: 12px;
+    bottom: 8px;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--muted);
+    font-size: 12px;
+    pointer-events: none;
+}
+.swatch {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 3px;
+    vertical-align: -1px;
+}
+.swatch.target {
+    border: 2px solid var(--target);
+}
+.swatch.undeclared {
+    border: 2px dashed var(--warn);
 }
