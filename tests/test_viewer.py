@@ -198,7 +198,7 @@ def get(url):
 def test_the_server(url):
     status, kind, body = get(f"{url}/")
     assert status == 200 and kind == "text/html" and b"cytoscape.min.js" in body
-    for name in ("app.js", "style.css", "vendor/cytoscape.min.js", "vendor/dagre.min.js", "vendor/cytoscape-dagre.js"):
+    for name in ("app.js", "style.css", "vendor/cytoscape.min.js", "vendor/dagre.min.js"):
         assert get(f"{url}/static/{name}")[0] == 200
     assert get(f"{url}/static/../repo.py")[0] == 404
 

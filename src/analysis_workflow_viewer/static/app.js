@@ -670,6 +670,49 @@ function showEdge(edge) {
 
 // Graph
 
+// Lay the tasks out top to bottom with dagre, and give each edge dagre's route: an edge that skips ranks passes
+// beside the tasks in between, never across them.
+function route(graph) {
+    const g = new dagre.graphlib.Graph();
+    g.setGraph({ rankdir: "TB", nodesep: 40, ranksep: 60, edgesep: 20 });
+    g.setDefaultEdgeLabel(() => ({}));
+    graph.nodes().forEach((n) => {
+        g.setNode(n.id(), { width: n.outerWidth(), height: n.outerHeight() });
+    });
+    graph.edges().forEach((e) => {
+        g.setEdge(e.source().id(), e.target().id());
+    });
+    dagre.layout(g);
+    graph.nodes().forEach((n) => {
+        const { x, y } = g.node(n.id());
+        n.position({ x, y });
+    });
+    graph.edges().forEach((e) => {
+        const s = e.source().position();
+        const t = e.target().position();
+        const vx = t.x - s.x;
+        const vy = t.y - s.y;
+        const length2 = vx * vx + vy * vy || 1;
+        const length = Math.sqrt(length2);
+        // The route's bends, as cytoscape's segment points: how far along the line from source to target, and how
+        // far to the side of it.
+        const bends = g
+            .edge(e.source().id(), e.target().id())
+            .points.slice(1, -1);
+        const weights = bends.map(
+            (p) => ((p.x - s.x) * vx + (p.y - s.y) * vy) / length2,
+        );
+        const distances = bends.map(
+            (p) => ((p.y - s.y) * vx - (p.x - s.x) * vy) / length,
+        );
+        e.style({
+            "segment-weights": weights.join(" ") || "0.5",
+            "segment-distances": distances.join(" ") || "0",
+        });
+    });
+    graph.fit(undefined, 40);
+}
+
 function colour(name) {
     return getComputedStyle(document.documentElement)
         .getPropertyValue(name)
@@ -739,13 +782,7 @@ async function showTrace(path, key) {
         elements,
         maxZoom: 1.25,
         wheelSensitivity: 0.3,
-        layout: {
-            name: "dagre",
-            rankDir: "TB",
-            nodeSep: 40,
-            rankSep: 60,
-            padding: 40,
-        },
+        layout: { name: "preset" },
         style: [
             {
                 selector: "node",
@@ -782,7 +819,9 @@ async function showTrace(path, key) {
                 selector: "edge",
                 style: {
                     width: 2,
-                    "curve-style": "bezier",
+                    "curve-style": "round-segments",
+                    "segment-radius": 12,
+                    "edge-distances": "node-position",
                     "line-color": colour("--muted"),
                     "target-arrow-color": colour("--muted"),
                     "target-arrow-shape": "triangle",
@@ -798,6 +837,7 @@ async function showTrace(path, key) {
             },
         ],
     });
+    route(cy);
     // Tasks and arrows can be clicked: the pointer says so.
     cy.on("mouseover", "node, edge", () => {
         $("#graph").style.cursor = "pointer";
