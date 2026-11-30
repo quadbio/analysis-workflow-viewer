@@ -28,7 +28,7 @@ function el(tag, props = {}, ...children) {
 
 const baseName = (path) => path.split("/").filter(Boolean).pop() || path;
 const plural = (n, word) =>
-    `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+    `${n.toLocaleString("en")} ${n === 1 ? word : word.replace(/([^aeiou])y$/, "$1ie")}${n === 1 ? "" : "s"}`;
 
 // Remembered per browser: whether the explorer is open, and its width. Storage may be unavailable.
 function remember(name, value) {
@@ -398,36 +398,66 @@ async function refresh() {
 // What an artifact is, read when its fold first opens: for a file its kind, size and date; for a store, each key.
 async function describeInto(body, a) {
     if (a.path.startsWith("/") || a.path.startsWith("~")) return; // outside the repo: its path is all there is
-    const list = el("dl", {});
-    body.append(list);
     try {
-        if (a.keys) {
-            for (const about of await api("/api/about", [
-                ["path", a.path],
-                ...a.keys.map((k) => ["key", k]),
-            ])) {
-                list.append(
-                    el("dt", {}, el("code", { textContent: about.key })),
-                    el("dd", { textContent: summarise(about) }),
-                );
-            }
-        } else {
+        if (!a.keys) {
             const about = await api("/api/about", { path: a.path });
-            list.append(
-                el("dt", { textContent: "What" }),
-                el("dd", { textContent: summarise(about) }),
+            body.append(
+                el(
+                    "dl",
+                    {},
+                    el("dt", { textContent: "What" }),
+                    el("dd", { textContent: summarise(about) }),
+                    about.modified && el("dt", { textContent: "Changed" }),
+                    about.modified && el("dd", { textContent: about.modified }),
+                ),
             );
-            if (about.modified)
-                list.append(
-                    el("dt", { textContent: "Changed" }),
-                    el("dd", { textContent: about.modified }),
-                );
+            return;
+        }
+        // Keys by element: X and the like on their own, obs/... under obs, tables/<name>/... under that table.
+        const groups = new Map();
+        for (const about of await api("/api/about", [
+            ["path", a.path],
+            ...a.keys.map((k) => ["key", k]),
+        ])) {
+            const parts = about.key.split("/");
+            const depth =
+                parts[0] === "tables" && parts.length > 2
+                    ? 2
+                    : parts.length > 1
+                      ? 1
+                      : 0;
+            const group = parts.slice(0, depth).join("/");
+            if (!groups.has(group)) groups.set(group, []);
+            groups.get(group).push([parts.slice(depth).join("/"), about]);
+        }
+        const facts = (rows) =>
+            el(
+                "div",
+                { className: "facts" },
+                rows.map(([name, about]) => {
+                    const text = summarise(about);
+                    return [
+                        el("code", { textContent: name, title: about.key }),
+                        el("span", {
+                            className: "muted",
+                            textContent: text,
+                            title: text,
+                        }),
+                    ];
+                }),
+            );
+        for (const [group, rows] of groups) {
+            body.append(
+                group
+                    ? fold(
+                          `${group} · ${plural(rows.length, "key")}`,
+                          facts(rows),
+                      )
+                    : facts(rows),
+            );
         }
     } catch (err) {
-        list.append(
-            el("dt", { textContent: "What" }),
-            el("dd", { className: "muted", textContent: err.message }),
-        );
+        body.append(el("p", { className: "muted", textContent: err.message }));
     }
 }
 

@@ -78,8 +78,9 @@ def describe_key(root, key: str) -> dict:
         if encoding == "dataframe":
             found["columns"] = len(attrs.get("column-order", []))
         return found
-    if "multiscales" in attrs:  # a SpatialData image or labels: its full-resolution level
-        level = attrs["multiscales"][0]["datasets"][0]["path"]
+    multiscales = attrs.get("multiscales") or attrs.get("ome", {}).get("multiscales")
+    if multiscales:  # a SpatialData image or labels (OME-NGFF, which newer versions keep under "ome")
+        level = multiscales[0]["datasets"][0]["path"]
         kind = "labels" if key.startswith("labels/") else "image"
         return {"key": key, "kind": kind, "shape": list(node[level].shape), "dtype": str(node[level].dtype)}
     if str(encoding).startswith("ngff:"):

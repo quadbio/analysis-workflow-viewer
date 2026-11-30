@@ -161,7 +161,7 @@ main {
     position: absolute;
     top: 12px;
     right: 12px;
-    width: min(400px, calc(100% - 24px));
+    width: min(520px, calc(100% - 24px));
     max-height: calc(100% - 24px);
     overflow: auto;
     padding: 14px 16px;
@@ -338,4 +338,17 @@ details > summary:hover {
 }
 .swatch.empty {
     background: var(--muted);
+}
+
+/* What each key of a store is: its name, then its facts, one line each */
+.facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 12px;
+    margin: 2px 0;
+}
+.facts > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
