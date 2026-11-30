@@ -5,12 +5,9 @@ requires = [ "hatchling" ]
 [project]
 name = "analysis-workflow-viewer"
 version = "0.0.1"
-description = "An interactive viewer for the lineage that analysis-workflow records: click a file or a store key, follow the tasks it rests on."
+description = "An interactive viewer for the lineage that analysis-workflow records."
 readme = "README.md"
 license = { file = "LICENSE" }
-maintainers = [
-  { name = "quadbio", email = "placeholder@example.com" },
-]
 authors = [
   { name = "quadbio" },
 ]
