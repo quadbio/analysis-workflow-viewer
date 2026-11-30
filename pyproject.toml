@@ -4,7 +4,7 @@ requires = [ "hatchling" ]
 
 [project]
 name = "analysis-workflow-viewer"
-version = "0.0.1"
+version = "0.1.0"
 description = "An interactive viewer for the lineage that analysis-workflow records."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -19,7 +19,7 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "analysis-workflow>=0.15",
+  "analysis-workflow>=0.15.2",
   # reads an element's shape and type from its metadata alone
   "anndata[lazy]",
   # for debug logging (referenced from the issue template)
