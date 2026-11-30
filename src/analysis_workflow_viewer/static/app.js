@@ -123,7 +123,12 @@ function shape(dims) {
 
 function summarise(about) {
     const parts = [about.kind];
-    if (about.shape) parts.push(shape(about.shape));
+    if (about.shape)
+        parts.push(
+            about.shape.length === 1
+                ? plural(about.shape[0], "value")
+                : shape(about.shape),
+        );
     if (about.dtype) parts.push(about.dtype);
     if (about.categories !== undefined)
         parts.push(plural(about.categories, "category"));

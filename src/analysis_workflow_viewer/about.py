@@ -15,7 +15,7 @@ KINDS = {
     "csr_matrix": "sparse matrix (CSR)",
     "csc_matrix": "sparse matrix (CSC)",
     "array": "dense array",
-    "categorical": "categories",
+    "categorical": "categorical",
     "dataframe": "table",
     "string-array": "text",
     "nullable-integer": "integers, some missing",
