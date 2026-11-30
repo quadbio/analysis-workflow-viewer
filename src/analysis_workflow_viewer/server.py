@@ -7,6 +7,7 @@ GET /api/entries?path=      the files in a directory
 GET /api/keys?path=         the keys of a store
 GET /api/trace?path=&key=   the trace of a file, or of a store's key
 GET /api/task?path=         a task's README header and opening sentence
+GET /api/outputs?path=      everything a task produced: files in its output folders, store keys credited to it
 GET /api/about?path=&key=   what a file or store is, or what each of the given keys is: kind, shape, size
 """
 
@@ -58,6 +59,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/trace": lambda: self.repo.trace(query["path"], query.get("key")),
             "/api/task": lambda: self.repo.task(query["path"]),
             "/api/about": lambda: self.repo.about(query["path"], given.get("key")),
+            "/api/outputs": lambda: self.repo.outputs(query["path"]),
         }
         if url.path in api:
             try:

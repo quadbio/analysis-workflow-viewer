@@ -490,19 +490,22 @@ function artifacts(list) {
     );
 }
 
-// Inputs by where they live: each place a small heading, its artifacts below.
-function byPlace(list) {
-    const places = new Map();
+// Artifacts in groups: each group a small heading, its artifacts below.
+function byGroup(list, groupOf) {
+    const groups = new Map();
     for (const a of list) {
-        const place = a.place || "";
-        if (!places.has(place)) places.set(place, []);
-        places.get(place).push(a);
+        const group = groupOf(a) || "";
+        if (!groups.has(group)) groups.set(group, []);
+        groups.get(group).push(a);
     }
-    return [...places].map(([place, items]) => [
-        place && el("p", { className: "place", textContent: place }),
+    return [...groups].map(([group, items]) => [
+        group && el("p", { className: "place", textContent: group }),
         artifacts(items),
     ]);
 }
+
+// Inputs by where they live.
+const byPlace = (list) => byGroup(list, (a) => a.place);
 
 // Why no task on the path made an artifact: a short name, a section heading, and a sentence.
 const ELSEWHERE = "task not in this checkout";
@@ -574,6 +577,23 @@ async function showTask(found, task) {
     openCard(
         head,
         summary && fold("What it set out to do", el("p", {}, inline(summary))),
+        fold("Outputs", [], async (body) => {
+            try {
+                const outputs = await api("/api/outputs", { path: task });
+                body.append(
+                    outputs.length
+                        ? byGroup(outputs, (a) => a.group)
+                        : el("p", {
+                              className: "muted",
+                              textContent: "None found.",
+                          }),
+                );
+            } catch (err) {
+                body.append(
+                    el("p", { className: "muted", textContent: err.message }),
+                );
+            }
+        }),
         [...consumed].map(([label, list]) =>
             fold(`${label} · ${list.length}`, byPlace(list)),
         ),

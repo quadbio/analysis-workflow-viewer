@@ -204,6 +204,47 @@ class Repo:
                 entry["place"] = self.place(entry["path"])
         return {"target": found.target, "tasks": found.tasks, "edges": found.edges, "undeclared": found.undeclared}
 
+    def stores(self) -> list[Path]:
+        """The zarr stores under ``data/`` that tasks can write to: not the data from outside the repo."""
+        found, stack = [], [Path("data")]
+        while stack:
+            current = stack.pop()
+            for name, child in self._children(current).items():
+                child_rel = current / name
+                if name.endswith(".zarr"):
+                    found.append(child_rel)
+                elif child.is_dir() and not self._source(child_rel):
+                    stack.append(child_rel)
+        return sorted(found)
+
+    def outputs(self, rel: str) -> list[dict]:
+        """Everything the task ``rel`` produced: the files in its output folders, and the store keys credited to it.
+
+        Each entry is an artifact, ``{"path": ...}`` with the ``"keys"`` of a store, and its ``group``: the output
+        folder, or "shared stores".
+        """
+        task = self._rel(rel)
+        if not any((root / task / "README.md").is_file() for root in self.roots):
+            raise ValueError(f"{rel} is no task directory: it has no README.md.")
+        identity = task_id(self.on_disk(task))
+        found = []
+        for folder in sorted(PRODUCT_DIRS):
+            stack = [task / folder]
+            while stack and len(found) < MAX_ENTRIES:
+                current = stack.pop()
+                for name, child in sorted(self._children(current).items()):
+                    if child.is_dir() and not name.endswith(STORE_SUFFIXES):
+                        stack.append(current / name)
+                    else:
+                        found.append({"path": (current / name).as_posix(), "group": f"{folder}/"})
+        for store in self.stores():
+            keys = sorted(
+                k for record in records(self.on_disk(store)) if record["task"] == identity for k in record["keys"]
+            )
+            if keys:
+                found.append({"path": store.as_posix(), "keys": keys, "group": "shared stores"})
+        return found
+
     def task(self, rel: str) -> dict:
         """A task's id, author, date and opening sentence, from its README."""
         directory = self.on_disk(self._rel(rel))

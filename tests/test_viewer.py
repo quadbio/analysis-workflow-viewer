@@ -117,6 +117,19 @@ def test_a_trace_is_the_graph_of_tasks(project):
     assert build["consumed"] == [{"path": RAW, "status": "source", "place": "this repo · ds · raw"}]
 
 
+def test_a_task_lists_all_it_produced(project):
+    repo = Repo(project)
+    annot = repo.outputs("analysis/ds/topic/agent_annot_v1")
+    assert annot == [
+        {"path": LABELS, "group": "outputs/"},
+        {"path": STORE, "keys": ["obs/annot"], "group": "shared stores"},
+    ]
+    build = repo.outputs("analysis/ds/topic/agent_build_v1")
+    assert build == [{"path": STORE, "keys": ["X", "obs/a"], "group": "shared stores"}]
+    with pytest.raises(ValueError, match="no task directory"):
+        repo.outputs("analysis/ds")
+
+
 def test_an_input_from_outside_says_where_it_lives(project, tmp_path, monkeypatch):
     repo = Repo(project)
     other = tmp_path / "other_repo"
