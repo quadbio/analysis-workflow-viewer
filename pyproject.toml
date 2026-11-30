@@ -19,7 +19,9 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "anndata",
+  "analysis-workflow>=0.15",
+  # reads an element's shape and type from its metadata alone
+  "anndata[lazy]",
   # for debug logging (referenced from the issue template)
   "session-info2",
 ]
@@ -27,6 +29,7 @@ dependencies = [
 urls.Documentation = "https://analysis-workflow-viewer.readthedocs.io/"
 urls.Homepage = "https://github.com/quadbio/analysis-workflow-viewer"
 urls.Source = "https://github.com/quadbio/analysis-workflow-viewer"
+scripts.analysis-workflow-viewer = "analysis_workflow_viewer.cli:main"
 
 [dependency-groups]
 dev = [

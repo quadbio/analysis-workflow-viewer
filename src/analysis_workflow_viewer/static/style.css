@@ -1,0 +1,366 @@
+:root {
+    --bg: #fcfcfb;
+    --panel: #f3f2ee;
+    --ink: #1d1c1a;
+    --muted: #6f6d68;
+    --line: #d9d7d0;
+    --accent: #2a78d6;
+    --target: #1baf7a;
+    --warn: #c2410c;
+    --node: #ffffff;
+    --shadow: 0 6px 24px rgb(0 0 0 / 14%);
+    --nav-width: 300px;
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #161615;
+        --panel: #1f1f1d;
+        --ink: #ecebe7;
+        --muted: #9a9892;
+        --line: #3a3936;
+        --accent: #6aa5ec;
+        --target: #3cc795;
+        --warn: #f08a4b;
+        --node: #262624;
+        --shadow: 0 6px 24px rgb(0 0 0 / 50%);
+        color-scheme: dark;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font:
+        13px / 1.45 system-ui,
+        -apple-system,
+        "Segoe UI",
+        sans-serif;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+}
+button:hover {
+    border-color: var(--line);
+}
+
+/* The bar: which repo, which branch, what is traced */
+#bar {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    min-width: 0;
+}
+#toggle {
+    font-size: 15px;
+    padding: 0 6px;
+    align-self: center;
+}
+#repo {
+    font-size: 16px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+#title {
+    margin-left: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+#refresh {
+    flex: none;
+    align-self: center;
+    padding: 2px 8px;
+    color: var(--muted);
+}
+#refresh:hover {
+    color: var(--ink);
+}
+
+/* The colour key, at the top of the explorer */
+#colour-key {
+    display: flex;
+    gap: 14px;
+    margin: 0 0 8px;
+    color: var(--muted);
+}
+
+#body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+/* The explorer: resizable, collapsible */
+nav {
+    width: var(--nav-width);
+    min-width: 160px;
+    max-width: 70vw;
+    flex: none;
+    overflow: auto;
+    padding: 10px 12px;
+    background: var(--panel);
+}
+body.collapsed nav,
+body.collapsed #resizer {
+    display: none;
+}
+#resizer {
+    width: 5px;
+    flex: none;
+    cursor: col-resize;
+    background: var(--line);
+    opacity: 0.6;
+}
+#resizer:hover,
+body.resizing #resizer {
+    background: var(--accent);
+    opacity: 1;
+}
+body.resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+/* The graph, and the card that floats over it */
+main {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+}
+#graph {
+    position: absolute;
+    inset: 0;
+}
+#message {
+    position: absolute;
+    margin: 24px;
+    color: var(--muted);
+}
+#details {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: min(520px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    min-width: 260px;
+    min-height: 120px;
+    overflow: auto;
+    resize: both;
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+}
+#close {
+    position: sticky;
+    top: 0;
+    float: right;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0 6px;
+    margin: -4px -6px 0 8px;
+}
+
+h2 {
+    font-size: 14px;
+    margin: 0 0 6px;
+    word-break: break-word;
+}
+h3 {
+    font-size: 12px;
+    margin: 14px 0 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.hint,
+.muted {
+    color: var(--muted);
+}
+.hint {
+    margin: 0 0 10px;
+}
+#details p {
+    overflow-wrap: anywhere;
+}
+
+ul {
+    list-style: none;
+    margin: 0;
+    padding-left: 14px;
+}
+#tree {
+    padding-left: 0;
+}
+li > .row {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+    padding: 1px 2px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+.row .twist {
+    width: 12px;
+    color: var(--muted);
+    flex: none;
+    cursor: pointer;
+}
+.row .label {
+    color: var(--muted);
+    cursor: default;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.row.dir .label,
+.row.store .label,
+.row.group .label {
+    cursor: pointer;
+    color: var(--ink);
+}
+.row.traceable .label {
+    color: var(--accent);
+    cursor: pointer;
+}
+.row.traceable .label:hover {
+    text-decoration: underline;
+}
+.row.store .label::after {
+    content: " · store";
+    font-size: 11px;
+    color: var(--muted);
+}
+
+dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 0;
+}
+dt {
+    color: var(--muted);
+}
+dd {
+    margin: 0;
+    word-break: break-word;
+}
+.artifacts {
+    padding-left: 0;
+}
+.artifacts li {
+    margin: 3px 0;
+    word-break: break-all;
+}
+.keys {
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+}
+.status {
+    color: var(--warn);
+}
+code {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+}
+a {
+    color: var(--accent);
+}
+
+/* Grey: a folder, store or group of keys that holds nothing to trace */
+.row.empty .label {
+    color: var(--muted);
+}
+
+/* Cards: what this is, then the key facts; the rest folded */
+.kicker {
+    cursor: move;
+    user-select: none;
+    margin: 0 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+details {
+    margin-top: 8px;
+}
+details > summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+details > summary:hover {
+    color: var(--ink);
+}
+.artifacts details {
+    margin: 0;
+}
+.artifacts details > summary {
+    color: var(--ink);
+}
+.folded {
+    padding: 4px 0 2px 14px;
+}
+
+/* The one way a colour is explained: its swatch, then what it means */
+.swatch {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 3px;
+    vertical-align: -1px;
+}
+.swatch.target {
+    border: 2px solid var(--target);
+}
+.swatch.undeclared {
+    border: 2px dashed var(--warn);
+}
+.swatch.traceable {
+    background: var(--accent);
+}
+.swatch.empty {
+    background: var(--muted);
+}
+
+/* What each key of a store is: its name, then its facts, one line each */
+.facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 12px;
+    margin: 2px 0;
+}
+.facts > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Where a group of inputs lives */
+.place {
+    margin: 6px 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+}

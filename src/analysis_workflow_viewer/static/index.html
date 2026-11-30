@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lineage viewer</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/vendor/cytoscape.min.js"></script>
+    <script src="/static/vendor/dagre.min.js"></script>
+  </head>
+  <body>
+    <header id="bar">
+      <button id="toggle" type="button" title="Show or hide the files" aria-controls="explorer" aria-expanded="true">☰</button>
+      <span id="repo"></span>
+      <span id="branch" class="muted"></span>
+      <span id="title"></span>
+      <button id="refresh" type="button" title="Read the repo again: new files, keys and records">↻ Refresh</button>
+    </header>
+    <div id="body">
+      <nav id="explorer" aria-label="Files">
+        <p id="colour-key"></p>
+        <ul id="tree" role="tree"></ul>
+      </nav>
+      <div id="resizer" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+      <main>
+        <div id="graph"></div>
+        <p id="message" hidden></p>
+        <aside id="details" aria-live="polite" hidden>
+          <button id="close" type="button" title="Close (Esc)" aria-label="Close">×</button>
+          <div id="card"></div>
+        </aside>
+      </main>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

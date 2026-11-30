@@ -2,6 +2,9 @@
     "$schema": "https://biomejs.dev/schemas/2.2.0/schema.json",
     "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
     "formatter": { "useEditorconfig": true },
+    "files": {
+        "includes": ["**", "!src/analysis_workflow_viewer/static/vendor"],
+    },
     "overrides": [
         {
             "includes": ["./.vscode/*.json", "**/*.jsonc"],
