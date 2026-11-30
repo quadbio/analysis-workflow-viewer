@@ -555,23 +555,18 @@ function byGroup(list, groupOf) {
     );
 }
 
-// Inputs by where they live.
-const byPlace = (list) => byGroup(list, (a) => a.place);
-
-// Why no task on the path made an artifact: a short name, a section heading, and a sentence.
+// Why no task on the path made an artifact: a short name, and a sentence.
 const ELSEWHERE = "task not in this checkout";
 function why(status) {
     if (status === "source")
         return {
             short: "source data",
-            heading: "Inputs from outside",
             sentence:
                 "This is source data (raw data, a resource or a file outside the repo): no task made it.",
         };
     if (status === "no record")
         return {
             short: "no record",
-            heading: "Inputs with no record",
             sentence:
                 "No task is recorded as having made this, so there is nothing to trace.",
         };
@@ -580,7 +575,6 @@ function why(status) {
         : status;
     return {
         short: "made outside this checkout",
-        heading: "Inputs from tasks not in this checkout",
         sentence: `It was made by a task that is not in this checkout: ${where}.`,
     };
 }
@@ -619,15 +613,36 @@ async function showTask(found, task) {
     } catch (err) {
         summary = err.message;
     }
-    const consumed = new Map();
-    for (const a of node.consumed) {
-        const label = why(a.status).heading;
-        if (!consumed.has(label)) consumed.set(label, []);
-        consumed.get(label).push(a);
-    }
+    // Every input it declared: what each earlier task passed it, then what no task on the path made, by place.
+    const inputs = [
+        ...found.edges
+            .filter((e) => e.target === task)
+            .flatMap((e) =>
+                e.artifacts.map((a) => ({
+                    ...a,
+                    from: `from ${baseName(e.source)}`,
+                })),
+            ),
+        ...node.consumed.map((a) => ({
+            ...a,
+            from:
+                a.status === "source"
+                    ? a.place
+                    : `${a.place} · ${why(a.status).short}`,
+        })),
+    ];
     openCard(
         head,
         summary && fold("What it set out to do", el("p", {}, inline(summary))),
+        fold(
+            `Inputs · ${inputs.length}`,
+            inputs.length
+                ? byGroup(inputs, (a) => a.from)
+                : el("p", {
+                      className: "muted",
+                      textContent: "None declared.",
+                  }),
+        ),
         fold("Outputs", [], async (body) => {
             try {
                 const outputs = await api("/api/outputs", { path: task });
@@ -649,9 +664,6 @@ async function showTask(found, task) {
                 );
             }
         }),
-        [...consumed].map(([label, list]) =>
-            fold(`${label} · ${list.length}`, byPlace(list)),
-        ),
     );
 }
 
