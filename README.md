@@ -16,7 +16,7 @@ It is optional: analysis-workflow runs without it, and it adds nothing to an ana
 ## Use
 
 ```bash
-uv tool install git+https://github.com/quadbio/analysis-workflow-viewer.git
+uv tool install analysis-workflow-viewer
 cd <analysis repo>
 analysis-workflow-viewer        # serves http://127.0.0.1:8765/ and opens it; --port, --no-open
 ```
