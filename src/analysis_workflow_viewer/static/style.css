@@ -84,6 +84,25 @@ button:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+#refresh {
+    flex: none;
+    align-self: center;
+    padding: 2px 8px;
+    color: var(--muted);
+}
+#refresh:hover {
+    color: var(--ink);
+}
+
+/* The colour key, at the top of the explorer */
+#colour-key {
+    display: flex;
+    gap: 14px;
+    margin: 0 0 8px;
+    color: var(--muted);
 }
 
 #body {
@@ -299,19 +318,7 @@ details > summary:hover {
     padding: 4px 0 2px 14px;
 }
 
-/* The graph's legend, bottom left */
-#legend {
-    position: absolute;
-    left: 12px;
-    bottom: 8px;
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    color: var(--muted);
-    font-size: 12px;
-    pointer-events: none;
-}
+/* The one way a colour is explained: its swatch, then what it means */
 .swatch {
     display: inline-block;
     width: 14px;
@@ -325,4 +332,10 @@ details > summary:hover {
 }
 .swatch.undeclared {
     border: 2px dashed var(--warn);
+}
+.swatch.traceable {
+    background: var(--accent);
+}
+.swatch.empty {
+    background: var(--muted);
 }

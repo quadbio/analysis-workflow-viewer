@@ -20,6 +20,8 @@ classifiers = [
 ]
 dependencies = [
   "analysis-workflow>=0.15",
+  # reads an element's shape and type from its metadata alone
+  "anndata[lazy]",
   # for debug logging (referenced from the issue template)
   "session-info2",
 ]

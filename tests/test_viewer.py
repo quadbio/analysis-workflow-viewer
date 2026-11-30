@@ -128,6 +128,19 @@ def test_a_task_shows_its_opening_sentence(project):
     }
 
 
+def test_an_artifact_is_described_from_its_metadata(project):
+    repo = Repo(project)
+    labels = repo.about(LABELS)
+    assert labels["kind"] == "file" and labels["bytes"] == len("labels")
+    assert repo.about(STORE) | {"modified": None} == {"kind": "AnnData object", "shape": [6, 2], "modified": None}
+    x, annot = repo.about(STORE, ["X", "obs/annot"])
+    assert x == {"key": "X", "kind": "dense array", "shape": [6, 2], "dtype": "float32"}
+    assert annot["key"] == "obs/annot" and annot["shape"] == [6]
+    assert repo.about(STORE, ["obsm/none"]) == [{"key": "obsm/none", "kind": "not in the store"}]
+    with pytest.raises(ValueError, match="not there"):
+        repo.about("analysis/missing.csv")
+
+
 def test_the_repo_is_named(project):
     assert Repo(project).info() == {"name": "proj", "branch": "main", "worktree": False, "github": None}
     git("remote", "add", "origin", "git@github.com:someone/proj.git", cwd=project)
@@ -166,6 +179,8 @@ def test_the_server(url):
     assert get(f"{url}/static/../repo.py")[0] == 404
 
     assert json.loads(get(f"{url}/api/repo")[2])["name"] == "proj"
+    keys = json.loads(get(f"{url}/api/about?path={STORE}&key=X&key=obs/a")[2])
+    assert [k["key"] for k in keys] == ["X", "obs/a"]
     status, kind, body = get(f"{url}/api/trace?path={STORE}&key=obs/annot")
     assert status == 200 and kind == "application/json"
     assert json.loads(body)["target"]["task"].endswith("agent_annot_v1")

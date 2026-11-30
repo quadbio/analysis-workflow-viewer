@@ -7,6 +7,7 @@ GET /api/entries?path=      the files in a directory
 GET /api/keys?path=         the keys of a store
 GET /api/trace?path=&key=   the trace of a file, or of a store's key
 GET /api/task?path=         a task's README header and opening sentence
+GET /api/about?path=&key=   what a file or store is, or what each of the given keys is: kind, shape, size
 """
 
 import json
@@ -48,13 +49,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         """Route a request."""
         url = urlparse(self.path)
-        query = {name: values[0] for name, values in parse_qs(url.query).items()}
+        given = parse_qs(url.query)
+        query = {name: values[0] for name, values in given.items()}
         api = {
             "/api/repo": self.repo.info,
             "/api/entries": lambda: self.repo.entries(query.get("path", "")),
             "/api/keys": lambda: self.repo.store_keys(query["path"]),
             "/api/trace": lambda: self.repo.trace(query["path"], query.get("key")),
             "/api/task": lambda: self.repo.task(query["path"]),
+            "/api/about": lambda: self.repo.about(query["path"], given.get("key")),
         }
         if url.path in api:
             try:

@@ -25,6 +25,8 @@ from analysis_workflow.paths import (
 from analysis_workflow.provenance import keys, records
 from analysis_workflow.trace import ROOT_SOURCE_DIR, SOURCE_DIRS, owner, trace
 
+from analysis_workflow_viewer.about import describe_keys, describe_path
+
 #: Suffixes of files and directories that may hold the keys of an AnnData or SpatialData object.
 STORE_SUFFIXES = (".zarr", ".h5ad")
 #: The directories of a task that hold what it produced; its logs record a run, not data.
@@ -170,6 +172,13 @@ class Repo:
         path = self.on_disk(self._rel(rel))
         covered = {k for record in records(path) for k in record["keys"]}
         return [{"key": key, "traceable": key in covered} for key in sorted(keys(path))]
+
+    def about(self, rel: str, keys: list[str] | None = None) -> dict | list[dict]:
+        """What ``rel`` is, from its metadata; or, given ``keys`` of the store ``rel``, what each of them is."""
+        path = self.on_disk(self._rel(rel))
+        if not path.exists():
+            raise ValueError(f"{rel} is not there.")
+        return describe_keys(path, keys) if keys else describe_path(path)
 
     def trace(self, rel: str, key: str | None = None) -> dict:
         """The trace of the file ``rel``, or of the key ``key`` of the store ``rel``, as `analysis_workflow` gives it."""
