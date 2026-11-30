@@ -520,18 +520,8 @@ function why(status) {
 
 async function showTask(found, task) {
     const node = found.tasks[task];
-    const traced = found.target.key
-        ? `${baseName(found.target.path)}: ${found.target.key}`
-        : baseName(found.target.path);
-    const consumers = found.edges
-        .filter((e) => e.source === task)
-        .map((e) => baseName(e.target));
-    const role =
-        task === found.target.task
-            ? swatch("target", `The task that made ${traced}`)
-            : `An earlier task · its output was used by ${consumers.join(", ")}`;
     const head = [
-        el("p", { className: "kicker" }, role),
+        el("p", { className: "kicker", textContent: "Task card" }),
         el("h2", { textContent: baseName(task) }),
         el(
             "dl",
@@ -590,7 +580,7 @@ function showEdge(edge) {
     openCard(
         el("p", {
             className: "kicker",
-            textContent: "What one task took from another",
+            textContent: "Edge card",
         }),
         el("h2", {
             textContent: `${baseName(edge.target)} took ${counted} from ${baseName(edge.source)}`,
