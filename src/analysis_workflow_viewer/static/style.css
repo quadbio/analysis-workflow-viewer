@@ -262,3 +262,38 @@ code {
     font-family: ui-monospace, monospace;
     font-size: 12px;
 }
+a {
+    color: var(--accent);
+}
+
+/* Grey: a folder, store or group of keys that holds nothing to trace */
+.row.empty .label {
+    color: var(--muted);
+}
+
+/* Cards: what this is, then the key facts; the rest folded */
+.kicker {
+    margin: 0 0 2px;
+    color: var(--target);
+    font-size: 12px;
+    font-weight: 600;
+}
+details {
+    margin-top: 8px;
+}
+details > summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+details > summary:hover {
+    color: var(--ink);
+}
+.artifacts details {
+    margin: 0;
+}
+.artifacts details > summary {
+    color: var(--ink);
+}
+.folded {
+    padding: 4px 0 2px 14px;
+}

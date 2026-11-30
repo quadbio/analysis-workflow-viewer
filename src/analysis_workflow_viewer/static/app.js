@@ -1,11 +1,12 @@
 "use strict";
 
 // The page: the graph of the tasks a clicked artifact rests on, a file explorer beside it (resizable, collapsible),
-// and a card over the graph with the details of what is clicked. The artifact traced is in the address
-// (#path=...&key=...), so a view can be shared with someone on the same server.
+// and a card over the graph with what is clicked. Each card leads with what matters and folds the rest away.
+// The artifact traced is in the address (#path=...&key=...), so a view can be shared with someone on the same server.
 
 const $ = (selector) => document.querySelector(selector);
 let cy = null;
+let repo = { github: null };
 
 async function api(route, params = {}) {
     const response = await fetch(`${route}?${new URLSearchParams(params)}`);
@@ -24,6 +25,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const baseName = (path) => path.split("/").filter(Boolean).pop() || path;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Remembered per browser: whether the explorer is open, and its width. Storage may be unavailable.
 function remember(name, value) {
@@ -39,14 +41,81 @@ function recall(name) {
     }
 }
 
+// A README's sentence, with its links, code and bold shown as such; #12 links to the repo's issue on GitHub.
+
+const INLINE =
+    /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|(https?:\/\/[^\s)]+)|(^|[\s(])#(\d+)\b/g;
+
+function inline(text) {
+    const parts = [];
+    let last = 0;
+    for (const m of text.matchAll(INLINE)) {
+        parts.push(text.slice(last, m.index));
+        const [, label, url, code, bold, bare, before, issue] = m;
+        if (url)
+            parts.push(
+                el("a", {
+                    href: url,
+                    target: "_blank",
+                    rel: "noopener",
+                    textContent: label,
+                }),
+            );
+        else if (code) parts.push(el("code", { textContent: code }));
+        else if (bold) parts.push(el("strong", { textContent: bold }));
+        else if (bare)
+            parts.push(
+                el("a", {
+                    href: bare,
+                    target: "_blank",
+                    rel: "noopener",
+                    textContent: bare,
+                }),
+            );
+        else if (issue) {
+            parts.push(before);
+            parts.push(
+                repo.github
+                    ? el("a", {
+                          href: `${repo.github}/issues/${issue}`,
+                          target: "_blank",
+                          rel: "noopener",
+                          textContent: `#${issue}`,
+                      })
+                    : `#${issue}`,
+            );
+        }
+        last = m.index + m[0].length;
+    }
+    parts.push(text.slice(last));
+    return parts;
+}
+
+// Something folded away: a summary line, opened on a click.
+function fold(summary, ...content) {
+    return el(
+        "details",
+        {},
+        el("summary", {}, summary),
+        el("div", { className: "folded" }, content),
+    );
+}
+
 // The bar
 
 async function showRepo() {
-    const repo = await api("/api/repo");
+    repo = await api("/api/repo");
     $("#repo").textContent = repo.name;
     $("#branch").textContent =
         repo.worktree && repo.branch ? `on ${repo.branch}` : "";
     document.title = `${repo.name} · lineage`;
+}
+
+function setTitle(name, note) {
+    $("#title").replaceChildren(
+        el("strong", { textContent: name }),
+        note && el("span", { className: "muted", textContent: ` · ${note}` }),
+    );
 }
 
 // Layout: the explorer can be hidden and resized; the graph takes the rest.
@@ -108,11 +177,17 @@ function closeCard() {
     cy?.elements().unselect();
 }
 
-// Explorer
+// Explorer: blue is traceable; grey is a file with nothing to trace, or a folder that holds none.
 
 function row(
     label,
-    { kind = "file", traceable = false, onOpen = null, onTrace = null } = {},
+    {
+        kind = "file",
+        traceable = false,
+        empty = false,
+        onOpen = null,
+        onTrace = null,
+    } = {},
 ) {
     const twist = el("span", {
         className: "twist",
@@ -123,13 +198,14 @@ function row(
         textContent: label,
         title: label,
     });
-    const line = el(
-        "div",
-        { className: `row ${kind}${traceable ? " traceable" : ""}` },
-        twist,
-        text,
+    const classes = ["row", kind, traceable && "traceable", empty && "empty"]
+        .filter(Boolean)
+        .join(" ");
+    const item = el(
+        "li",
+        { role: "treeitem" },
+        el("div", { className: classes }, twist, text),
     );
-    const item = el("li", { role: "treeitem" }, line);
     let children = null;
     const toggle = async () => {
         if (children) {
@@ -172,6 +248,7 @@ async function openDirectory(list, path) {
             list.append(
                 row(entry.name, {
                     kind: "dir",
+                    empty: !entry.holds,
                     onOpen: (sub) => openDirectory(sub, entry.path),
                 }),
             );
@@ -179,6 +256,7 @@ async function openDirectory(list, path) {
             list.append(
                 row(entry.name, {
                     kind: "store",
+                    empty: !entry.holds,
                     onOpen: (sub) =>
                         openStore(sub, entry.path, entry.traceable),
                 }),
@@ -224,6 +302,8 @@ async function openStore(list, path, traceable) {
         }
         Object.assign(node, { key, recorded });
     }
+    const anyRecorded = (node) =>
+        node.recorded || [...node.children.values()].some(anyRecorded);
     const render = (node, into) => {
         for (const [name, child] of node.children) {
             const options = {
@@ -231,8 +311,11 @@ async function openStore(list, path, traceable) {
                 onTrace: () => trace(path, child.key),
             };
             if (child.children.size) {
-                options.kind = "group";
-                options.onOpen = async (sub) => render(child, sub);
+                Object.assign(options, {
+                    kind: "group",
+                    empty: !anyRecorded(child),
+                    onOpen: async (sub) => render(child, sub),
+                });
             } else {
                 options.kind = "key";
             }
@@ -240,6 +323,120 @@ async function openStore(list, path, traceable) {
         }
     };
     render(root, list);
+}
+
+// Cards
+
+// An artifact: its short name, with how many keys; the full path and the keys on a click.
+function artifact(a) {
+    const name = a.keys
+        ? `${baseName(a.path)} · ${plural(a.keys.length, "key")}`
+        : baseName(a.path);
+    return el(
+        "li",
+        {},
+        fold(
+            name,
+            el("code", { textContent: a.path }),
+            a.keys &&
+                el("div", {
+                    className: "keys",
+                    textContent: a.keys.join(", "),
+                }),
+        ),
+    );
+}
+
+function artifacts(list) {
+    return el("ul", { className: "artifacts" }, list.map(artifact));
+}
+
+const STATUS = { source: "source data", "no record": "no record of a task" };
+
+async function showTask(found, task) {
+    const node = found.tasks[task];
+    const traced = found.target.key
+        ? `${baseName(found.target.path)}: ${found.target.key}`
+        : baseName(found.target.path);
+    const consumers = found.edges
+        .filter((e) => e.source === task)
+        .map((e) => baseName(e.target));
+    const role =
+        task === found.target.task
+            ? `The task that made ${traced}`
+            : `Upstream task · its work went into ${consumers.join(", ")}`;
+    const head = [
+        el("p", { className: "kicker", textContent: role }),
+        el("h2", { textContent: baseName(task) }),
+        el(
+            "dl",
+            {},
+            el("dt", { textContent: "Date" }),
+            el("dd", { textContent: node.date || "—" }),
+            el("dt", { textContent: "Author" }),
+            el("dd", { textContent: node.author || "—" }),
+            el("dt", { textContent: "Path" }),
+            el("dd", {}, el("code", { textContent: task })),
+        ),
+        found.undeclared.includes(task) &&
+            el("p", {
+                className: "status",
+                textContent:
+                    "Its inputs are not declared, so the trace stops here.",
+            }),
+    ];
+    openCard(head);
+    let summary;
+    try {
+        summary = (await api("/api/task", { path: task })).summary;
+    } catch (err) {
+        summary = err.message;
+    }
+    const consumed = new Map();
+    for (const a of node.consumed) {
+        const label = STATUS[a.status] || a.status;
+        if (!consumed.has(label)) consumed.set(label, []);
+        consumed.get(label).push(a);
+    }
+    openCard(
+        head,
+        summary && fold("What it set out to do", el("p", {}, inline(summary))),
+        fold(`Made on this path · ${node.made.length}`, artifacts(node.made)),
+        [...consumed].map(([label, list]) =>
+            fold(`Took ${label} · ${list.length}`, artifacts(list)),
+        ),
+        fold(
+            "More",
+            el(
+                "dl",
+                {},
+                el("dt", { textContent: "Id" }),
+                el("dd", { textContent: node.id || "—" }),
+            ),
+        ),
+    );
+}
+
+function showEdge(edge) {
+    const keys = edge.artifacts.reduce((n, a) => n + (a.keys?.length || 0), 0);
+    const files = edge.artifacts.filter((a) => !a.keys).length;
+    const stores = edge.artifacts.length - files;
+    const counted = [
+        files && plural(files, "file"),
+        stores && `${plural(keys, "key")} of ${plural(stores, "store")}`,
+    ]
+        .filter(Boolean)
+        .join(" and ");
+    openCard(
+        el("p", {
+            className: "kicker",
+            textContent: "What one task took from another",
+        }),
+        el("h2", {
+            textContent: `${baseName(edge.target)} took ${counted} from ${baseName(edge.source)}`,
+        }),
+        artifacts(edge.artifacts),
+    );
 }
 
 // Graph
@@ -250,86 +447,6 @@ function colour(name) {
         .trim();
 }
 
-function describe(artifact) {
-    return el(
-        "li",
-        {},
-        el("code", { textContent: artifact.path }),
-        artifact.keys
-            ? el("div", {
-                  className: "keys",
-                  textContent: artifact.keys.join(", "),
-              })
-            : null,
-    );
-}
-
-const STATUS = { source: "Source data", "no record": "No record of a task" };
-
-async function showTask(found, task) {
-    const node = found.tasks[task];
-    openCard(
-        el("h2", { textContent: baseName(task) }),
-        el("p", { className: "muted", textContent: "…" }),
-    );
-    let summary = "";
-    try {
-        summary = (await api("/api/task", { path: task })).summary;
-    } catch (err) {
-        summary = err.message;
-    }
-    const consumed = new Map();
-    for (const artifact of node.consumed) {
-        const label = STATUS[artifact.status] || artifact.status;
-        if (!consumed.has(label)) consumed.set(label, []);
-        consumed.get(label).push(artifact);
-    }
-    openCard(
-        el("h2", { textContent: baseName(task) }),
-        el("p", { textContent: summary }),
-        el(
-            "dl",
-            {},
-            el("dt", { textContent: "Date" }),
-            el("dd", { textContent: node.date || "—" }),
-            el("dt", { textContent: "Author" }),
-            el("dd", { textContent: node.author || "—" }),
-            el("dt", { textContent: "Id" }),
-            el("dd", { textContent: node.id || "—" }),
-            el("dt", { textContent: "Path" }),
-            el("dd", {}, el("code", { textContent: task })),
-        ),
-        found.undeclared.includes(task) &&
-            el("p", {
-                className: "status",
-                textContent:
-                    "Inputs not declared: the trace stops at this task.",
-            }),
-        el("h3", { textContent: "Made, on this path" }),
-        el("ul", { className: "artifacts" }, node.made.map(describe)),
-        [...consumed].map(([label, artifacts]) => [
-            el("h3", { textContent: `Consumed · ${label}` }),
-            el("ul", { className: "artifacts" }, artifacts.map(describe)),
-        ]),
-    );
-}
-
-function showEdge(edge) {
-    openCard(
-        el("h2", {
-            textContent: `${baseName(edge.target)} took from ${baseName(edge.source)}`,
-        }),
-        el("ul", { className: "artifacts" }, edge.artifacts.map(describe)),
-    );
-}
-
-function setTitle(name, note) {
-    $("#title").replaceChildren(
-        el("strong", { textContent: name }),
-        note && el("span", { className: "muted", textContent: ` · ${note}` }),
-    );
-}
-
 function showMessage(text) {
     if (cy) cy.elements().remove();
     $("#message").textContent = text;
@@ -337,7 +454,7 @@ function showMessage(text) {
 }
 
 async function showTrace(path, key) {
-    const name = key ? `${baseName(path)}: ${key}` : path;
+    const name = key ? `${baseName(path)}: ${key}` : baseName(path);
     setTitle(name, "tracing…");
     $("#message").hidden = true;
     closeCard();
@@ -353,14 +470,11 @@ async function showTrace(path, key) {
     if (!maker) {
         setTitle(name, found.target.status);
         showMessage(
-            `No task made this (${found.target.status}): there is nothing to trace.`,
+            `No task made this (${found.target.status}), so there is nothing to trace.`,
         );
         return;
     }
-    setTitle(
-        name,
-        `rests on ${Object.keys(found.tasks).length} task(s) · click a task or an arrow`,
-    );
+    setTitle(name, plural(Object.keys(found.tasks).length, "task"));
     const elements = [
         ...Object.entries(found.tasks).map(([task, node]) => ({
             data: { id: task, label: `${baseName(task)}\n${node.date || ""}` },
@@ -377,13 +491,13 @@ async function showTrace(path, key) {
     cy = cytoscape({
         container: $("#graph"),
         elements,
-        maxZoom: 2,
+        maxZoom: 1.25,
         wheelSensitivity: 0.3,
         layout: {
             name: "dagre",
-            rankDir: "LR",
-            nodeSep: 30,
-            rankSep: 90,
+            rankDir: "TB",
+            nodeSep: 40,
+            rankSep: 60,
             padding: 40,
         },
         style: [
@@ -448,10 +562,16 @@ async function showTrace(path, key) {
 function fromAddress() {
     const params = new URLSearchParams(location.hash.slice(1));
     if (params.get("path")) showTrace(params.get("path"), params.get("key"));
+    else
+        showMessage(
+            "Pick a blue file or key on the left to see the tasks it rests on.",
+        );
 }
 
 layoutControls();
-showRepo().catch((err) => ($("#repo").textContent = err.message));
+showRepo().catch((err) => {
+    $("#repo").textContent = err.message;
+});
 window.addEventListener("hashchange", fromAddress);
 openDirectory($("#tree"), "").catch((err) =>
     $("#tree").append(

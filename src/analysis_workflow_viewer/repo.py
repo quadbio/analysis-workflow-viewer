@@ -3,6 +3,9 @@
 Everything is read from disk when asked for, so the view follows the analysis as it moves on; nothing is written.
 Files are listed from the main checkout, where shared data and the untracked outputs of tasks are, together with
 the checkout the viewer was started in, whose tasks may be on a branch that is not merged yet.
+
+What can be traced is what a task produced: a file in one of its output directories, or a key of a store that a
+record credits to a task. A task's README, ``inputs.yaml``, code and logs are not.
 """
 
 import re
@@ -10,16 +13,34 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from analysis_workflow.paths import NON_TASK_DIRS, checkout, main_checkout, task_field, task_id
+from analysis_workflow.paths import (
+    NON_TASK_DIRS,
+    TRACKED_TASK_DIRS,
+    UNTRACKED_TASK_DIRS,
+    checkout,
+    main_checkout,
+    task_field,
+    task_id,
+)
 from analysis_workflow.provenance import keys, records
-from analysis_workflow.trace import owner, trace
+from analysis_workflow.trace import ROOT_SOURCE_DIR, SOURCE_DIRS, owner, trace
 
 #: Suffixes of files and directories that may hold the keys of an AnnData or SpatialData object.
 STORE_SUFFIXES = (".zarr", ".h5ad")
+#: The directories of a task that hold what it produced; its logs record a run, not data.
+PRODUCT_DIRS = frozenset({*TRACKED_TASK_DIRS, *UNTRACKED_TASK_DIRS}) - {"logs"}
 #: How many entries of one directory are listed; the rest are counted.
 MAX_ENTRIES = 2000
+#: How many entries a directory's search for something traceable looks at before it gives up and says yes.
+MAX_SEARCH = 5000
 #: README lines that are not its opening sentence: the header fields and the guidance comments.
 HEADER = re.compile(r"^(\*\*[^*]+:\*\*|<!--|#)")
+#: A GitHub remote, over https or ssh.
+GITHUB = re.compile(r"github\.com[:/](?P<repo>[^/]+/[^/]+?)(?:\.git)?/?$")
+
+
+def _hidden(name: str) -> bool:
+    return name.startswith(".") or name in NON_TASK_DIRS
 
 
 @dataclass
@@ -33,13 +54,19 @@ class Repo:
         self.start = Path(self.start).resolve()
         self.roots = list(dict.fromkeys([main_checkout(self.start), checkout(self.start)]))
 
+    def _git(self, *args: str, where: Path) -> str:
+        return subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True).stdout.strip()
+
     def info(self) -> dict:
-        """The repo's name, from its main checkout; the branch of the checkout the viewer was started in."""
+        """The repo's name, from its main checkout; the branch it is viewed on; its GitHub page, if it has one."""
         here = self.roots[-1]
-        branch = subprocess.run(
-            ["git", "-C", str(here), "branch", "--show-current"], capture_output=True, text=True
-        ).stdout.strip()
-        return {"name": self.roots[0].name, "branch": branch or None, "worktree": here != self.roots[0]}
+        found = GITHUB.search(self._git("remote", "get-url", "origin", where=self.roots[0]))
+        return {
+            "name": self.roots[0].name,
+            "branch": self._git("branch", "--show-current", where=here) or None,
+            "worktree": here != self.roots[0],
+            "github": found and f"https://github.com/{found['repo']}",
+        }
 
     def _rel(self, rel: str) -> Path:
         """``rel`` as a path inside the repo; ValueError if it would leave it."""
@@ -52,36 +79,86 @@ class Repo:
         """Where ``rel`` is: in the first checkout that has it, else where the main checkout would have it."""
         return next((root / rel for root in self.roots if (root / rel).exists()), self.roots[0] / rel)
 
+    def _children(self, rel: Path) -> dict[str, Path]:
+        """The visible entries of the directory ``rel``, from every checkout, by name."""
+        found: dict[str, Path] = {}
+        for root in self.roots:
+            directory = root / rel
+            if directory.is_dir() and not directory.name.endswith(STORE_SUFFIXES):
+                for child in directory.iterdir():
+                    if not _hidden(child.name):
+                        found.setdefault(child.name, child)
+        return found
+
     def traceable(self, rel: Path) -> bool:
-        """Whether a file belongs to a task, which its trace starts from."""
+        """Whether ``rel`` is something a task produced: an entry in one of its output directories."""
         task = owner(rel)
-        return task is not None and any((root / task / "README.md").exists() for root in self.roots)
+        if task is None or not any((root / task / "README.md").exists() for root in self.roots):
+            return False
+        inside = rel.relative_to(task).parts
+        return len(inside) > 1 and inside[0] in PRODUCT_DIRS
+
+    def _recorded(self, rel: Path) -> bool:
+        """Whether a record credits any key of the store ``rel`` to a task."""
+        return bool(records(self.on_disk(rel)))
+
+    @staticmethod
+    def _source(rel: Path) -> bool:
+        """Whether ``rel`` holds data from outside the repo, which no task made."""
+        return rel.parts[:1] == (ROOT_SOURCE_DIR,) or (
+            rel.parts[:1] == ("data",) and bool(SOURCE_DIRS & {*rel.parts[2:3]})
+        )
+
+    def holds_traceable(self, rel: Path) -> bool:
+        """Whether the directory ``rel`` holds anything traceable, at any depth.
+
+        Data from outside the repo is not searched. Past MAX_SEARCH entries the answer is yes: too large to tell.
+        """
+        stack, seen = [rel], 0
+        while stack:
+            current = stack.pop()
+            for name, child in self._children(current).items():
+                seen += 1
+                child_rel = current / name
+                if self.traceable(child_rel):
+                    return True
+                if name.endswith(STORE_SUFFIXES):
+                    if self._recorded(child_rel):
+                        return True
+                elif child.is_dir() and not self._source(child_rel):
+                    stack.append(child_rel)
+                if seen > MAX_SEARCH:
+                    return True
+        return False
 
     def entries(self, rel: str = "") -> list[dict]:
         """The files and directories in the directory ``rel``, from every checkout; directories first.
 
         Each entry has its ``name``, its ``path`` in the repo, whether it is a ``dir``, whether it may hold the
-        keys of a ``store``, and whether it is ``traceable``. Past MAX_ENTRIES, one last entry counts the rest.
+        keys of a ``store``, whether it is ``traceable`` itself, and whether it is or ``holds`` anything
+        traceable. Past MAX_ENTRIES, one last entry counts the rest.
         """
         rel_path = self._rel(rel)
-        found: dict[str, Path] = {}
-        for root in self.roots:
-            directory = root / rel_path
-            if directory.is_dir() and not directory.name.endswith(STORE_SUFFIXES):
-                for child in directory.iterdir():
-                    if not child.name.startswith(".") and child.name not in NON_TASK_DIRS:
-                        found.setdefault(child.name, child)
         listed = []
-        for name, child in sorted(found.items(), key=lambda item: (not item[1].is_dir(), item[0].lower())):
+        for name, child in sorted(self._children(rel_path).items(), key=lambda i: (not i[1].is_dir(), i[0].lower())):
             child_rel = rel_path / name
             store = name.endswith(STORE_SUFFIXES)
+            directory = child.is_dir() and not store
+            traceable = self.traceable(child_rel)
+            if store:
+                holds = traceable or self._recorded(child_rel)
+            elif directory:
+                holds = traceable or (not self._source(child_rel) and self.holds_traceable(child_rel))
+            else:
+                holds = traceable
             listed.append(
                 {
                     "name": name,
                     "path": child_rel.as_posix(),
-                    "dir": child.is_dir() and not store,
+                    "dir": directory,
                     "store": store,
-                    "traceable": self.traceable(child_rel),
+                    "traceable": traceable,
+                    "holds": holds,
                 }
             )
         if len(listed) > MAX_ENTRIES:

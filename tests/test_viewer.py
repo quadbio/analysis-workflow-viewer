@@ -73,10 +73,20 @@ def by_name(entries):
 
 
 def test_the_explorer_marks_what_a_task_made(project):
+    """What a task produced is traceable, its README and inputs are not; a folder is greyed when it holds none."""
     repo = Repo(project)
-    assert by_name(repo.entries())["analysis"]["dir"] and ".git" not in by_name(repo.entries())
+    top = by_name(repo.entries())
+    assert top["analysis"]["holds"] and top["data"]["holds"] and ".git" not in top
     outputs = by_name(repo.entries("analysis/ds/topic/agent_annot_v1/outputs"))
     assert outputs["labels.parquet"]["traceable"]
+    annot = by_name(repo.entries("analysis/ds/topic/agent_annot_v1"))
+    assert not annot["README.md"]["traceable"] and not annot["inputs.yaml"]["traceable"]
+    assert annot["outputs"]["holds"] and not annot["outputs"]["traceable"]
+    topic = by_name(repo.entries("analysis/ds/topic"))
+    assert not topic["agent_build_v1"]["holds"]  # it made a store's keys, but no file
+    assert topic["human_fig_v1"]["holds"]
+    ds = by_name(repo.entries("data/ds"))
+    assert not ds["raw"]["holds"] and ds["processed"]["holds"]  # raw data is never searched
     raw = by_name(repo.entries("data/ds/raw"))
     assert not raw["counts.h5ad"]["traceable"] and raw["counts.h5ad"]["store"]
     working = by_name(repo.entries("data/ds/processed/working"))
@@ -86,6 +96,7 @@ def test_the_explorer_marks_what_a_task_made(project):
         "dir": False,
         "store": True,
         "traceable": False,
+        "holds": True,
     }
 
 
@@ -118,7 +129,9 @@ def test_a_task_shows_its_opening_sentence(project):
 
 
 def test_the_repo_is_named(project):
-    assert Repo(project).info() == {"name": "proj", "branch": "main", "worktree": False}
+    assert Repo(project).info() == {"name": "proj", "branch": "main", "worktree": False, "github": None}
+    git("remote", "add", "origin", "git@github.com:someone/proj.git", cwd=project)
+    assert Repo(project).info()["github"] == "https://github.com/someone/proj"
 
 
 def test_no_path_leaves_the_repo(project):
