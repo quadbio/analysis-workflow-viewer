@@ -542,18 +542,17 @@ function artifacts(list) {
     );
 }
 
-// Artifacts in groups: each group a small heading, its artifacts below.
+// Artifacts in groups: each group folded under its name and count.
 function byGroup(list, groupOf) {
     const groups = new Map();
     for (const a of list) {
-        const group = groupOf(a) || "";
+        const group = groupOf(a) || "other";
         if (!groups.has(group)) groups.set(group, []);
         groups.get(group).push(a);
     }
-    return [...groups].map(([group, items]) => [
-        group && el("p", { className: "place", textContent: group }),
-        artifacts(items),
-    ]);
+    return [...groups].map(([group, items]) =>
+        fold(`${group} · ${items.length}`, artifacts(items)),
+    );
 }
 
 // Inputs by where they live.
