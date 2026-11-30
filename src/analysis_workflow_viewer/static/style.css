@@ -352,3 +352,10 @@ details > summary:hover {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Where a group of inputs lives */
+.place {
+    margin: 6px 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+}

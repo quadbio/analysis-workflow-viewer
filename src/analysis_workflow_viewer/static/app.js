@@ -490,20 +490,34 @@ function artifacts(list) {
     );
 }
 
+// Inputs by where they live: each place a small heading, its artifacts below.
+function byPlace(list) {
+    const places = new Map();
+    for (const a of list) {
+        const place = a.place || "";
+        if (!places.has(place)) places.set(place, []);
+        places.get(place).push(a);
+    }
+    return [...places].map(([place, items]) => [
+        place && el("p", { className: "place", textContent: place }),
+        artifacts(items),
+    ]);
+}
+
 // Why no task on the path made an artifact: a short name, a section heading, and a sentence.
 const ELSEWHERE = "task not in this checkout";
 function why(status) {
     if (status === "source")
         return {
             short: "source data",
-            heading: "Read from raw data, resources or files outside the repo",
+            heading: "Inputs from outside",
             sentence:
                 "This is source data (raw data, a resource or a file outside the repo): no task made it.",
         };
     if (status === "no record")
         return {
             short: "no record",
-            heading: "Read, but no task is recorded as having made it",
+            heading: "Inputs with no record",
             sentence:
                 "No task is recorded as having made this, so there is nothing to trace.",
         };
@@ -512,8 +526,7 @@ function why(status) {
         : status;
     return {
         short: "made outside this checkout",
-        heading:
-            "Read from a task that is not in this checkout (on another branch, or removed)",
+        heading: "Inputs from tasks not in this checkout",
         sentence: `It was made by a task that is not in this checkout: ${where}.`,
     };
 }
@@ -562,7 +575,7 @@ async function showTask(found, task) {
         head,
         summary && fold("What it set out to do", el("p", {}, inline(summary))),
         [...consumed].map(([label, list]) =>
-            fold(`${label} · ${list.length}`, artifacts(list)),
+            fold(`${label} · ${list.length}`, byPlace(list)),
         ),
     );
 }

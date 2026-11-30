@@ -114,7 +114,18 @@ def test_a_trace_is_the_graph_of_tasks(project):
     annot_to_fig = next(e for e in found["edges"] if e["target"].endswith("human_fig_v1"))
     assert annot_to_fig["artifacts"] == [{"path": LABELS}, {"path": STORE, "keys": ["obs/annot"]}]
     build = found["tasks"]["analysis/ds/topic/agent_build_v1"]
-    assert build["consumed"] == [{"path": RAW, "status": "source"}]
+    assert build["consumed"] == [{"path": RAW, "status": "source", "place": "this repo · ds · raw"}]
+
+
+def test_an_input_from_outside_says_where_it_lives(project, tmp_path, monkeypatch):
+    repo = Repo(project)
+    other = tmp_path / "other_repo"
+    (other / ".git").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert repo.place("resources/conventions.yaml") == "this repo · resources"
+    assert repo.place(str(other / "data" / "atlas.h5ad")) == "repo other_repo"
+    assert repo.place("~/models/net.pt") == "home directory"
+    assert repo.place("/opt/reference/genome.fa") == "elsewhere"
 
 
 def test_a_task_shows_its_opening_sentence(project):

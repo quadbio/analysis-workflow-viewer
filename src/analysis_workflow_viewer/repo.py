@@ -180,9 +180,28 @@ class Repo:
             raise ValueError(f"{rel} is not there.")
         return describe_keys(path, keys) if keys else describe_path(path)
 
+    def place(self, path: str) -> str:
+        """Where an input from outside lives, in a few words: a dataset's raw data, another repo, the home directory."""
+        p = Path(path).expanduser()
+        if not p.is_absolute():
+            parts = p.parts
+            if parts[:1] == ("data",) and len(parts) > 2:
+                return f"this repo · {parts[1]} · {parts[2]}"
+            return f"this repo · {parts[0]}"
+        for parent in p.parents:
+            if (parent / ".git").exists() and not Path.home().is_relative_to(parent):
+                return f"repo {parent.name}"
+        return "home directory" if p.is_relative_to(Path.home()) else "elsewhere"
+
     def trace(self, rel: str, key: str | None = None) -> dict:
-        """The trace of the file ``rel``, or of the key ``key`` of the store ``rel``, as `analysis_workflow` gives it."""
+        """The trace of the file ``rel``, or of the key ``key`` of the store ``rel``, as `analysis_workflow` gives it.
+
+        Each input a task read that no task made also says where it lives (``place``).
+        """
         found = trace(self.on_disk(self._rel(rel)), key or None, start=self.start)
+        for node in found.tasks.values():
+            for entry in node["consumed"]:
+                entry["place"] = self.place(entry["path"])
         return {"target": found.target, "tasks": found.tasks, "edges": found.edges, "undeclared": found.undeclared}
 
     def task(self, rel: str) -> dict:
