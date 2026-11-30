@@ -163,7 +163,10 @@ main {
     right: 12px;
     width: min(520px, calc(100% - 24px));
     max-height: calc(100% - 24px);
+    min-width: 260px;
+    min-height: 120px;
     overflow: auto;
+    resize: both;
     padding: 14px 16px;
     background: var(--panel);
     border: 1px solid var(--line);
@@ -293,6 +296,8 @@ a {
 
 /* Cards: what this is, then the key facts; the rest folded */
 .kicker {
+    cursor: move;
+    user-select: none;
     margin: 0 0 2px;
     color: var(--target);
     font-size: 12px;

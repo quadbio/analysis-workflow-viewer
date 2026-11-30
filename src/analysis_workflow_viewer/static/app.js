@@ -225,6 +225,58 @@ function openCard(...content) {
     $("#details").hidden = false;
 }
 
+// A card is moved by its heading line and resized at its corner; where and how large it was is remembered.
+function cardControls() {
+    const card = $("#details");
+    const placed = recall("card");
+    if (placed) Object.assign(card.style, JSON.parse(placed));
+    const save = () =>
+        remember(
+            "card",
+            JSON.stringify({
+                left: card.style.left,
+                top: card.style.top,
+                right: card.style.right,
+                width: card.style.width,
+                height: card.style.height,
+            }),
+        );
+    card.addEventListener("pointerdown", (event) => {
+        if (!event.target.closest(".kicker")) return;
+        event.preventDefault();
+        const area = card.parentElement.getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        const dx = event.clientX - box.left;
+        const dy = event.clientY - box.top;
+        const move = (e) => {
+            const left = Math.max(
+                0,
+                Math.min(e.clientX - dx - area.left, area.width - box.width),
+            );
+            const top = Math.max(
+                0,
+                Math.min(e.clientY - dy - area.top, area.height - 40),
+            );
+            Object.assign(card.style, {
+                left: `${left}px`,
+                top: `${top}px`,
+                right: "auto",
+            });
+        };
+        const stop = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", stop);
+            save();
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", stop);
+    });
+    // The browser's own resize handle sets the size; keep it.
+    new ResizeObserver(() => {
+        if (!card.hidden && (card.style.width || card.style.height)) save();
+    }).observe(card);
+}
+
 function closeCard() {
     $("#details").hidden = true;
     cy?.elements().unselect();
@@ -581,12 +633,16 @@ async function showTask(found, task) {
             try {
                 const outputs = await api("/api/outputs", { path: task });
                 body.append(
-                    outputs.length
-                        ? byGroup(outputs, (a) => a.group)
-                        : el("p", {
-                              className: "muted",
-                              textContent: "None found.",
-                          }),
+                    el(
+                        "div",
+                        {},
+                        outputs.length
+                            ? byGroup(outputs, (a) => a.group)
+                            : el("p", {
+                                  className: "muted",
+                                  textContent: "None found.",
+                              }),
+                    ),
                 );
             } catch (err) {
                 body.append(
@@ -601,22 +657,13 @@ async function showTask(found, task) {
 }
 
 function showEdge(edge) {
-    const keys = edge.artifacts.reduce((n, a) => n + (a.keys?.length || 0), 0);
-    const files = edge.artifacts.filter((a) => !a.keys).length;
-    const stores = edge.artifacts.length - files;
-    const counted = [
-        files && plural(files, "file"),
-        stores && `${plural(keys, "key")} of ${plural(stores, "store")}`,
-    ]
-        .filter(Boolean)
-        .join(" and ");
     openCard(
         el("p", {
             className: "kicker",
             textContent: "Edge card",
         }),
         el("h2", {
-            textContent: `${baseName(edge.target)} took ${counted} from ${baseName(edge.source)}`,
+            textContent: `${baseName(edge.source)} → ${baseName(edge.target)}`,
         }),
         artifacts(edge.artifacts),
     );
@@ -776,6 +823,7 @@ function fromAddress() {
 }
 
 layoutControls();
+cardControls();
 showRepo().catch((err) => {
     $("#repo").textContent = err.message;
 });
