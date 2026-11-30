@@ -6,6 +6,7 @@ the checkout the viewer was started in, whose tasks may be on a branch that is n
 """
 
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,6 +32,14 @@ class Repo:
     def __post_init__(self):
         self.start = Path(self.start).resolve()
         self.roots = list(dict.fromkeys([main_checkout(self.start), checkout(self.start)]))
+
+    def info(self) -> dict:
+        """The repo's name, from its main checkout; the branch of the checkout the viewer was started in."""
+        here = self.roots[-1]
+        branch = subprocess.run(
+            ["git", "-C", str(here), "branch", "--show-current"], capture_output=True, text=True
+        ).stdout.strip()
+        return {"name": self.roots[0].name, "branch": branch or None, "worktree": here != self.roots[0]}
 
     def _rel(self, rel: str) -> Path:
         """``rel`` as a path inside the repo; ValueError if it would leave it."""

@@ -10,19 +10,27 @@
     <script src="/static/vendor/cytoscape-dagre.js"></script>
   </head>
   <body>
-    <nav id="explorer" aria-label="Files">
-      <h1>Files</h1>
-      <p class="hint">Click a file a task made, or a key of a store, to trace it.</p>
-      <ul id="tree" role="tree"></ul>
-    </nav>
-    <main>
-      <header id="title"><span class="muted">Nothing traced yet.</span></header>
-      <div id="graph"></div>
-      <p id="message" hidden></p>
-    </main>
-    <aside id="details" aria-live="polite">
-      <p class="muted">Click a task or an arrow for its details.</p>
-    </aside>
+    <header id="bar">
+      <button id="toggle" type="button" title="Show or hide the files" aria-controls="explorer" aria-expanded="true">☰</button>
+      <span id="repo"></span>
+      <span id="branch" class="muted"></span>
+      <span id="title"><span class="muted">Nothing traced yet: click a file in the explorer.</span></span>
+    </header>
+    <div id="body">
+      <nav id="explorer" aria-label="Files">
+        <p class="hint">Click a file a task made, or a key of a store, to trace it. Grey ones have nothing to trace.</p>
+        <ul id="tree" role="tree"></ul>
+      </nav>
+      <div id="resizer" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+      <main>
+        <div id="graph"></div>
+        <p id="message" hidden></p>
+        <aside id="details" aria-live="polite" hidden>
+          <button id="close" type="button" title="Close (Esc)" aria-label="Close">×</button>
+          <div id="card"></div>
+        </aside>
+      </main>
+    </div>
     <script src="/static/app.js"></script>
   </body>
 </html>

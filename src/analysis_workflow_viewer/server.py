@@ -2,6 +2,7 @@
 
 GET /                       the page
 GET /static/<file>          its script, style and vendored libraries
+GET /api/repo               the repo's name and branch
 GET /api/entries?path=      the files in a directory
 GET /api/keys?path=         the keys of a store
 GET /api/trace?path=&key=   the trace of a file, or of a store's key
@@ -49,6 +50,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         query = {name: values[0] for name, values in parse_qs(url.query).items()}
         api = {
+            "/api/repo": self.repo.info,
             "/api/entries": lambda: self.repo.entries(query.get("path", "")),
             "/api/keys": lambda: self.repo.store_keys(query["path"]),
             "/api/trace": lambda: self.repo.trace(query["path"], query.get("key")),

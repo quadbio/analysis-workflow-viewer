@@ -117,6 +117,10 @@ def test_a_task_shows_its_opening_sentence(project):
     }
 
 
+def test_the_repo_is_named(project):
+    assert Repo(project).info() == {"name": "proj", "branch": "main", "worktree": False}
+
+
 def test_no_path_leaves_the_repo(project):
     with pytest.raises(ValueError, match="not a path inside the repo"):
         Repo(project).entries("../")
@@ -148,6 +152,7 @@ def test_the_server(url):
         assert get(f"{url}/static/{name}")[0] == 200
     assert get(f"{url}/static/../repo.py")[0] == 404
 
+    assert json.loads(get(f"{url}/api/repo")[2])["name"] == "proj"
     status, kind, body = get(f"{url}/api/trace?path={STORE}&key=obs/annot")
     assert status == 200 and kind == "application/json"
     assert json.loads(body)["target"]["task"].endswith("agent_annot_v1")
