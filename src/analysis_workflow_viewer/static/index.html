@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lineage viewer</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/vendor/cytoscape.min.js"></script>
+    <script src="/static/vendor/dagre.min.js"></script>
+    <script src="/static/vendor/cytoscape-dagre.js"></script>
+  </head>
+  <body>
+    <nav id="explorer" aria-label="Files">
+      <h1>Files</h1>
+      <p class="hint">Click a file a task made, or a key of a store, to trace it.</p>
+      <ul id="tree" role="tree"></ul>
+    </nav>
+    <main>
+      <header id="title"><span class="muted">Nothing traced yet.</span></header>
+      <div id="graph"></div>
+      <p id="message" hidden></p>
+    </main>
+    <aside id="details" aria-live="polite">
+      <p class="muted">Click a task or an arrow for its details.</p>
+    </aside>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

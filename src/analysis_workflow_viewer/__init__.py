@@ -1,3 +1,9 @@
-from . import pl, pp, tl
+"""An interactive viewer for the lineage that analysis-workflow records."""
 
-__all__ = ["pl", "pp", "tl"]
+from importlib.metadata import version
+
+from analysis_workflow_viewer.repo import Repo
+from analysis_workflow_viewer.server import serve
+
+__all__ = ["Repo", "serve"]
+__version__ = version("analysis-workflow-viewer")
