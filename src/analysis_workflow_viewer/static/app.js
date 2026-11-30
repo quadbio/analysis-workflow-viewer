@@ -633,6 +633,7 @@ async function showTask(found, task) {
                     : `${a.place} · ${why(a.status).short}`,
         })),
     ];
+    const outputsFold = fold("Outputs · …", []);
     openCard(
         head,
         summary && fold("What it set out to do", el("p", {}, inline(summary))),
@@ -645,28 +646,30 @@ async function showTask(found, task) {
                       textContent: "None declared.",
                   }),
         ),
-        fold("Outputs", [], async (body) => {
-            try {
-                const outputs = await api("/api/outputs", { path: task });
-                body.append(
-                    el(
-                        "div",
-                        {},
-                        outputs.length
-                            ? byGroup(outputs, (a) => a.group)
-                            : el("p", {
-                                  className: "muted",
-                                  textContent: "None found.",
-                              }),
-                    ),
-                );
-            } catch (err) {
-                body.append(
-                    el("p", { className: "muted", textContent: err.message }),
-                );
-            }
-        }),
+        outputsFold,
     );
+    // Read with the card, so the summary can say how many there are.
+    try {
+        const outputs = await api("/api/outputs", { path: task });
+        outputsFold.querySelector("summary").textContent =
+            `Outputs · ${outputs.length}`;
+        outputsFold.querySelector(".folded").append(
+            el(
+                "div",
+                {},
+                outputs.length
+                    ? byGroup(outputs, (a) => a.group)
+                    : el("p", {
+                          className: "muted",
+                          textContent: "None found.",
+                      }),
+            ),
+        );
+    } catch (err) {
+        outputsFold
+            .querySelector(".folded")
+            .append(el("p", { className: "muted", textContent: err.message }));
+    }
 }
 
 function showEdge(edge) {
